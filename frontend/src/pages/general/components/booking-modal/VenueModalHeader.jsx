@@ -13,6 +13,8 @@ export default function VenueModalHeader({
   setSelected,
   setShowRejectForm,
   formatDateTimeFiled,
+  isPage = false,
+  onCloseOrBack = null,
 }) {
   const currentRawStatus = (displayStatus || selected?.status || selected?.tracking_number?.status || "").toLowerCase();
   const isOngoing = ["ongoing", "on-going"].includes(currentRawStatus);
@@ -139,13 +141,22 @@ export default function VenueModalHeader({
               </div>
             )}
           </div>
-          <button
-            type="button"
-            onClick={() => { setSelected(null); setShowRejectForm(false); }}
-            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors"
-          >
-            <X size={18} />
-          </button>
+          {!isPage && (
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof onCloseOrBack === "function") {
+                  onCloseOrBack();
+                } else {
+                  setSelected(null);
+                  setShowRejectForm(false);
+                }
+              }}
+              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+            >
+              <X size={18} />
+            </button>
+          )}
         </div>
       </div>
     </div>

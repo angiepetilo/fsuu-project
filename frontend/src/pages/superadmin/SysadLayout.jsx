@@ -163,7 +163,12 @@ export default function SysadLayout() {
     }
   }, [logout, navigate]);
 
-  const isActive = useCallback((path) => location.pathname === path || location.pathname.startsWith(path + "/"), [location.pathname]);
+  const isActive = useCallback((path) => {
+    if (location.pathname === path || location.pathname.startsWith(path + "/")) return true;
+    if (path.includes("venue-bookings") && location.pathname.includes("venue-booking")) return true;
+    if (path.includes("equipment-borrowing") && location.pathname.includes("equipment-borrowing")) return true;
+    return false;
+  }, [location.pathname]);
 
   // System Admin Global Notifications — loaded from API with database read persistence
   const [sysadNotifications, setSysadNotifications] = useState([]);

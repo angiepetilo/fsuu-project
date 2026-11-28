@@ -24,6 +24,8 @@ export default function EquipBorrowHeader({
   isOngoing,
   isApproved,
   timeliness,
+  onCloseOrBack,
+  isPage = false,
 }) {
   const currentRawStatus = (currentStatus || selected?.status || selected?.tracking_number?.status || "").toLowerCase();
   const isReleasedOrOngoing = ["ongoing", "on-going", "released", "in_use", "in-use", "borrowed"].includes(currentRawStatus);
@@ -206,13 +208,22 @@ export default function EquipBorrowHeader({
               </div>
             )}
           </div>
-          <button
-            type="button"
-            onClick={() => { setSelected(null); setShowNotifyModal(false); }}
-            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors"
-          >
-            <X size={16} />
-          </button>
+          {!isPage && (
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof onCloseOrBack === "function") {
+                  onCloseOrBack();
+                } else {
+                  setSelected(null);
+                  setShowNotifyModal(false);
+                }
+              }}
+              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+            >
+              <X size={16} />
+            </button>
+          )}
         </div>
       </div>
     </div>

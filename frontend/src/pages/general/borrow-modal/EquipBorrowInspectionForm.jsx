@@ -41,6 +41,7 @@ export default function EquipBorrowInspectionForm({
   categoriesToRender = [],
   assignedUnitSelections = {},
   physicalUnits = [],
+  dbEquipmentTypes = [],
   unitReturnedConditions = {},
   setUnitReturnedConditions,
   missingPartsDetails = {},
@@ -84,71 +85,118 @@ export default function EquipBorrowInspectionForm({
     return `${catIdx}-${uIdx}`;
   };
 
-  const getBuiltInUnitsForBarcode = (barcodeVal) => {
+  const getBuiltInUnitsForBarcode = (barcodeVal, currentReqCat = null) => {
     if (!barcodeVal || barcodeVal === "—") return [];
+
+    const reqCatName = String(currentReqCat?.category || currentReqCat?.name || "").toLowerCase();
+    if (reqCatName.includes("screen")) return [];
+
     const cleanBarcode = String(barcodeVal).trim().toUpperCase();
+    const strippedBarcode = cleanBarcode.replace(/^UNIT-/i, "").trim();
 
     const unit = (physicalUnits || []).find((u) => {
-      const b = String(u.barcode || u.serial_number || u.code || u.id).trim().toUpperCase();
-      return b === cleanBarcode;
+      const uId = String(u.id).trim().toUpperCase();
+      const uSeq = u.seq_no ? String(u.seq_no).replace(/^#/, "").trim().toUpperCase() : null;
+      const candidates = [
+        u.barcode,
+        u.serial_number,
+        u.serial_no,
+        u.code,
+        uId,
+        `UNIT-${uId}`,
+        uSeq ? `#${uSeq}` : null,
+        uSeq,
+      ].filter(Boolean).map((s) => String(s).trim().toUpperCase());
+      return candidates.includes(cleanBarcode) || (strippedBarcode && candidates.includes(strippedBarcode)) || (cleanBarcode.includes(String(u.serial_number || "").toUpperCase()) && u.serial_number);
     });
 
     if (!unit) return [];
-    const parentUnit = unit;
+
+    const uModel = String(unit.model || unit.equipment_name || "").toLowerCase();
+    const uCat = String(unit.equipmentType?.eq_name || unit.equipment_type?.eq_name || unit.category || "").toLowerCase();
+    if (uModel.includes("screen") || uCat.includes("screen")) return [];
 
     // Extract parent sequence number (e.g. "#008" -> "008") to match bundle siblings by sequence number
     const parentSeq = unit.seq_no
       ? String(unit.seq_no).trim().toLowerCase().replace(/^#/, "")
       : null;
 
-    // built_in_units is stored on the physical unit (equipment_units.built_in_units).
-    // Fallback to the equipment type relation if the physical unit doesn't have it set.
     let rawList = [];
     if (Array.isArray(unit.built_in_units) && unit.built_in_units.length > 0) {
       rawList = unit.built_in_units.filter(Boolean);
     } else if (typeof unit.built_in_units === "string" && unit.built_in_units.trim() !== "") {
-      try {
-        rawList = JSON.parse(unit.built_in_units || "[]").filter(Boolean);
-      } catch {
-        rawList = [];
+      try { rawList = JSON.parse(unit.built_in_units || "[]").filter(Boolean); } catch { rawList = []; }
+    }
+
+    // Fallback A: Check equipment type / category built-in accessories
+    if (!Array.isArray(rawList) || rawList.length === 0) {
+      const eqT = unit.equipmentType || unit.equipment_type || (dbEquipmentTypes || []).find(t => String(t.id) === String(unit.equipment_type_id));
+      if (Array.isArray(eqT?.built_in_names) && eqT.built_in_names.length > 0) {
+        rawList = eqT.built_in_names;
+      } else if (Array.isArray(eqT?.built_in_units) && eqT.built_in_units.length > 0) {
+        rawList = eqT.built_in_units;
       }
     }
 
-    // Fallback: check the equipment type relation (prefer names over numeric IDs to avoid collision with unit IDs)
-    if (!rawList.length) {
-      const eqType = unit.equipmentType || unit.equipment_type;
-      if (Array.isArray(eqType?.built_in_names) && eqType.built_in_names.length > 0) {
-        rawList = eqType.built_in_names;
-      } else if (Array.isArray(eqType?.built_in_units) && eqType.built_in_units.length > 0) {
-        rawList = eqType.built_in_units;
+    if (!Array.isArray(rawList) || rawList.length === 0) {
+      const parentCat = currentReqCat || (categoriesToRender || []).find((c) => {
+        if (unit && String(c.id || c.equipment_type_id) === String(unit.equipment_type_id)) return true;
+        return false;
+      });
+      if (parentCat) {
+        const catBuilt = parentCat.builtInNames || parentCat.built_in_names || parentCat.built_in_units;
+        if (Array.isArray(catBuilt) && catBuilt.length > 0) {
+          rawList = catBuilt;
+        }
+      }
+    }
+
+    if (!Array.isArray(rawList) || rawList.length === 0) {
+      const typeId = unit?.equipment_type_id || currentReqCat?.equipment_type_id || currentReqCat?.id;
+      const matchedType = (dbEquipmentTypes || []).find(t =>
+        (typeId && String(t.id) === String(typeId)) ||
+        (currentReqCat?.category && String(t.eq_name || t.name || "").toLowerCase() === String(currentReqCat.category).toLowerCase())
+      );
+      if (matchedType) {
+        const typeBuilt = matchedType.built_in_names || matchedType.built_in_units;
+        if (Array.isArray(typeBuilt)) rawList = typeBuilt;
+        else if (typeof typeBuilt === "string") {
+          try { rawList = JSON.parse(typeBuilt || "[]"); } catch {}
+        }
       }
     }
 
     if (!Array.isArray(rawList) || rawList.length === 0) return [];
 
-    return rawList.map((biId) => {
-      if (!biId) return null;
-      const biKey = (typeof biId === "object" && biId !== null)
-        ? String(biId.id || biId.barcode || biId.serial_number || biId.code || "").trim().toLowerCase()
-        : String(biId).trim().toLowerCase();
-      const biRaw = (typeof biId === "object" && biId !== null)
-        ? (biId.name || biId.eq_name || biId.barcode || biId.id)
-        : biId;
+    const effectiveCategories = (dbEquipmentTypes && dbEquipmentTypes.length > 0) ? dbEquipmentTypes : (categoriesToRender || []);
 
-      // Check if biId corresponds to a known category
-      const isNum = typeof biId === "number" || /^\d+$/.test(String(biId));
-      const targetCat = (categoriesToRender || []).find((c) => {
-        if (isNum) return String(c.id || c.equipment_type_id) === String(biId);
+    return rawList.map((itemRef) => {
+      if (!itemRef) return null;
+      const biKey = (typeof itemRef === "object" && itemRef !== null)
+        ? String(itemRef.id || itemRef.barcode || itemRef.serial_number || itemRef.code || "").trim().toLowerCase()
+        : String(itemRef).trim().toLowerCase();
+      const biRaw = (typeof itemRef === "object" && itemRef !== null)
+        ? (itemRef.name || itemRef.eq_name || itemRef.barcode || itemRef.id)
+        : itemRef;
+
+      // Check if itemRef corresponds to a known category (by ID or category name)
+      const isNum = typeof itemRef === "number" || /^\d+$/.test(String(itemRef));
+      const targetCat = effectiveCategories.find((c) => {
+        if (isNum) return String(c.id) === String(itemRef);
+        const cName = (c.eq_name || c.name || "").trim().toLowerCase();
+        return cName === biKey || cName === String(biRaw).trim().toLowerCase();
+      }) || (categoriesToRender || []).find((c) => {
+        if (isNum) return String(c.id || c.equipment_type_id) === String(itemRef);
         const cName = (c.category || c.name || "").trim().toLowerCase();
         return cName === biKey || cName === String(biRaw).trim().toLowerCase();
       });
 
       let match = null;
 
-      // 1. If it's a category reference, prioritize unit with matching sequence number
+      // 1. If it's a category reference, prioritize finding unit in that category with MATCHING sequence number
       if (targetCat) {
         const targetCatId = String(targetCat.id || targetCat.equipment_type_id || "");
-        const targetCatName = (targetCat.category || targetCat.name || "").trim().toLowerCase();
+        const targetCatName = (targetCat.eq_name || targetCat.category || targetCat.name || "").trim().toLowerCase();
 
         if (parentSeq) {
           match = (physicalUnits || []).find((u) => {
@@ -184,48 +232,48 @@ export default function EquipBorrowInspectionForm({
       }
 
       if (match) {
-        const catName = match.equipmentType?.eq_name || match.equipment_type?.eq_name || match.category || (targetCat ? (targetCat.category || targetCat.name) : "");
-        const brand = match.brand ? String(match.brand).trim() : "";
-        const model = match.model ? String(match.model).trim() : "";
-        const uName = [brand, model].filter(Boolean).join(" ") || match.name || "Unit";
+        const catName = match.equipmentType?.eq_name || match.equipment_type?.eq_name || match.category || (targetCat ? (targetCat.eq_name || targetCat.category || targetCat.name) : "");
         const rawSeq = match.seq_no ?? match.sequence_no;
         const seqNo = rawSeq !== undefined && rawSeq !== null && String(rawSeq).trim() !== ""
           ? (String(rawSeq).trim().startsWith("#") ? String(rawSeq).trim() : `#${String(rawSeq).trim()}`)
           : null;
+        const brand = match.brand ? String(match.brand).trim() : "";
+        const model = match.model ? String(match.model).trim() : "";
+        const brandModel = brand && model ? `${brand} • ${model}` : (brand || model || match.name || "Unit");
         return {
           id: match.id,
-          barcode: match.barcode || `UNIT-${match.id}`,
-          name: uName,
-          category: catName,
-          seq_no: seqNo,
+          barcode: match.barcode || match.serial_number || `UNIT-${match.id}`,
+          name: brandModel,
           brand,
           model,
+          seq_no: seqNo,
+          category: catName,
         };
       }
 
       // If not a physical unit, resolve category/accessory name (e.g. ID 8 -> HDMI)
       let resolvedTypeName = null;
-      if (Array.isArray(parentUnit.equipmentType?.built_in_names) && parentUnit.equipmentType.built_in_names.length > 0) {
-        const rawIdx = rawList.indexOf(biId);
-        if (rawIdx !== -1 && parentUnit.equipmentType.built_in_names[rawIdx]) {
-          resolvedTypeName = parentUnit.equipmentType.built_in_names[rawIdx];
+      if (Array.isArray(unit.equipmentType?.built_in_names) && unit.equipmentType.built_in_names.length > 0) {
+        const rawIdx = rawList.indexOf(itemRef);
+        if (rawIdx !== -1 && unit.equipmentType.built_in_names[rawIdx]) {
+          resolvedTypeName = unit.equipmentType.built_in_names[rawIdx];
         } else {
-          const matchByName = parentUnit.equipmentType.built_in_names.find(
-            (n) => String(n).toLowerCase() === String(biId).toLowerCase()
+          const matchByName = unit.equipmentType.built_in_names.find(
+            (n) => String(n).toLowerCase() === String(itemRef).toLowerCase()
           );
           if (matchByName) resolvedTypeName = matchByName;
         }
       }
-      if (!resolvedTypeName && Array.isArray(categoriesToRender)) {
-        const catMatch = categoriesToRender.find(
-          (c) => String(c.id || c.equipment_type_id) === String(biId)
+      if (!resolvedTypeName && Array.isArray(effectiveCategories)) {
+        const catMatch = effectiveCategories.find(
+          (c) => String(c.id || c.equipment_type_id) === String(itemRef)
         );
-        if (catMatch) resolvedTypeName = catMatch.category || catMatch.name;
+        if (catMatch) resolvedTypeName = catMatch.eq_name || catMatch.category || catMatch.name;
       }
 
       if (resolvedTypeName) {
         return {
-          id: biId,
+          id: itemRef,
           barcode: resolvedTypeName,
           name: resolvedTypeName,
           category: "Built-in Accessory",
@@ -233,9 +281,9 @@ export default function EquipBorrowInspectionForm({
       }
 
       return {
-        id: biId,
-        barcode: String(biId),
-        name: isNaN(Number(biId)) ? String(biId) : `Physical Unit #${biId}`,
+        id: itemRef,
+        barcode: String(itemRef),
+        name: isNaN(Number(itemRef)) ? String(itemRef) : `Physical Unit #${itemRef}`,
         category: "",
       };
     }).filter(Boolean);
@@ -510,7 +558,7 @@ export default function EquipBorrowInspectionForm({
 
                         {/* Built-in physical units checklist verification */}
                         {(() => {
-                          const linkedBuiltIns = getBuiltInUnitsForBarcode(val || matched?.barcode);
+                          const linkedBuiltIns = getBuiltInUnitsForBarcode(val || matched?.barcode, reqCat);
                           if (!linkedBuiltIns || linkedBuiltIns.length === 0) return null;
 
                           return (

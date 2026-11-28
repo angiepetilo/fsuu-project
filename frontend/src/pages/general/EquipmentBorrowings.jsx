@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from "react";
-import { useOutletContext, useLocation } from "react-router-dom";
+import { useOutletContext, useLocation, useNavigate } from "react-router-dom";
 import api from "@/lib/axios";
 import notify from "@/lib/notify";
 import AlertModal from "@/components/ui/AlertModal";
@@ -104,6 +104,7 @@ export default function EquipmentBorrowings() {
   const { hasPermission } = usePermissions();
   const context = useOutletContext();
   const location = useLocation();
+  const navigate = useNavigate();
   const officeScope = context?.adminOffice || context?.selectedOffice || "All Offices";
 
   const [borrowings, setBorrowings] = useState(() => {
@@ -123,14 +124,15 @@ export default function EquipmentBorrowings() {
   const [actionLoading, setActionLoading] = useState(null);
   const [error, setError] = useState(null);
 
-  // Filters & Search
-  const initialStatus = new URLSearchParams(location.search).get("status") || "all";
+  // Filters & Search (with state restoration from location.state when returning from detail page)
+  const restoredState = location.state || {};
+  const initialStatus = new URLSearchParams(location.search).get("status") || restoredState.statusFilter || "all";
   const [statusFilter, setStatusFilter] = useState(initialStatus);
-  const [dateFilter, setDateFilter] = useState("all"); // "all" | "borrow_today" | "due_today" | "this_week" | "custom"
-  const [customDateFrom, setCustomDateFrom] = useState("");
-  const [customDateTo, setCustomDateTo] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [sortBy, setSortBy] = useState("due_asc"); // "due_asc" | "borrow_asc" | "created_desc"
+  const [dateFilter, setDateFilter] = useState(restoredState.dateFilter || "all"); // "all" | "borrow_today" | "due_today" | "this_week" | "custom"
+  const [customDateFrom, setCustomDateFrom] = useState(restoredState.customDateFrom || "");
+  const [customDateTo, setCustomDateTo] = useState(restoredState.customDateTo || "");
+  const [searchQuery, setSearchQuery] = useState(restoredState.searchQuery || "");
+  const [sortBy, setSortBy] = useState(restoredState.sortBy || "due_asc"); // "due_asc" | "borrow_asc" | "created_desc"
 
 
   // Detail Modal & Notification Modal State (Decoupled from list array reference)
@@ -177,10 +179,28 @@ export default function EquipmentBorrowings() {
       clearDeepLinkUrl();
     }
   };
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useState(restoredState.page || 1);
   const [isSyncing, setIsSyncing] = useState(false);
   const [physicalUnits, setPhysicalUnits] = useState([]);
   const ITEMS_PER_PAGE = 10;
+
+  const handleViewBorrowing = useCallback((b) => {
+    const isSysad = location.pathname.startsWith("/sysad");
+    const basePath = isSysad ? "/sysad/equipment-borrowing" : "/general/equipment-borrowing";
+    navigate(`${basePath}/${b.id}`, {
+      state: {
+        from: location.pathname + location.search,
+        page: currentPage,
+        statusFilter,
+        dateFilter,
+        customDateFrom,
+        customDateTo,
+        searchQuery,
+        sortBy,
+        borrowing: b,
+      }
+    });
+  }, [location.pathname, location.search, currentPage, statusFilter, dateFilter, customDateFrom, customDateTo, searchQuery, sortBy, navigate]);
 
   const fetchBorrowings = useCallback(async (isSilent = false) => {
     if (!hasPermission("equipment_borrowing")) {
@@ -681,7 +701,7 @@ export default function EquipmentBorrowings() {
                     </td>
                     <td className="px-4 py-3.5">
                       <button
-                        onClick={() => setSelectedId(b.id)}
+                        onClick={() => handleViewBorrowing(b)}
                         title="View Details"
                         className="p-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl font-extrabold text-xs transition-all cursor-pointer shadow-2xs"
                       >
@@ -750,7 +770,7 @@ export default function EquipmentBorrowings() {
                     </div>
                   </div>
                   <button
-                    onClick={() => setSelectedId(b.id)}
+                    onClick={() => handleViewBorrowing(b)}
                     className="w-full py-2.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl font-extrabold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs"
                   >
                     <Eye size={15} />

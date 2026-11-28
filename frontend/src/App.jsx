@@ -31,7 +31,9 @@ const SysadSettings = lazy(() => import("./pages/superadmin/SysadSettings"));
 const GeneralLayout = lazy(() => import("./pages/general/GeneralLayout"));
 const Dashboard = lazy(() => import("./pages/general/Dashboard"));
 const VenueBookings = lazy(() => import("./pages/general/VenueBookings"));
+const VenueBookingDetailPage = lazy(() => import("./pages/general/VenueBookingDetailPage"));
 const EquipmentBorrowings = lazy(() => import("./pages/general/EquipmentBorrowings"));
+const EquipmentBorrowDetailPage = lazy(() => import("./pages/general/EquipmentBorrowDetailPage"));
 const ManageEquipments = lazy(() => import("./pages/general/ManageEquipments"));
 const ManageVenues = lazy(() => import("./pages/general/ManageVenues"));
 const Reports = lazy(() => import("./pages/general/Reports"));
@@ -369,8 +371,12 @@ function AppContent() {
               <Route index element={<Navigate to="/sysad/dashboard" replace />} />
               <Route path="dashboard" element={<Dashboard />} />
               <Route path="venue-bookings" element={<VenueBookings />} />
+              <Route path="venue-booking/:id" element={<VenueBookingDetailPage />} />
+              <Route path="venue-bookings/:id" element={<VenueBookingDetailPage />} />
               <Route path="equipment-borrowing" element={<EquipmentBorrowings />} />
               <Route path="equipment-borrowings" element={<EquipmentBorrowings />} />
+              <Route path="equipment-borrowing/:id" element={<EquipmentBorrowDetailPage />} />
+              <Route path="equipment-borrowings/:id" element={<EquipmentBorrowDetailPage />} />
               <Route path="manage-equipments" element={<ManageEquipments />} />
               <Route path="manage-venues" element={<ManageVenues />} />
               <Route path="reports" element={<Reports />} />
@@ -393,8 +399,12 @@ function AppContent() {
               <Route path="equipment-release" element={<EquipmentRelease />} />
               <Route path="equipment-return" element={<EquipmentReturn />} />
               <Route path="venue-bookings" element={<VenueBookings />} />
+              <Route path="venue-booking/:id" element={<VenueBookingDetailPage />} />
+              <Route path="venue-bookings/:id" element={<VenueBookingDetailPage />} />
               <Route path="equipment-borrowing" element={<EquipmentBorrowings />} />
               <Route path="equipment-borrowings" element={<EquipmentBorrowings />} />
+              <Route path="equipment-borrowing/:id" element={<EquipmentBorrowDetailPage />} />
+              <Route path="equipment-borrowings/:id" element={<EquipmentBorrowDetailPage />} />
               <Route path="manage-equipments" element={<ManageEquipments />} />
               <Route path="manage-venues" element={<ManageVenues />} />
               <Route path="reports" element={<Reports />} />
@@ -411,8 +421,12 @@ function AppContent() {
               <Route index element={<Navigate to="/general/dashboard" replace />} />
               <Route path="dashboard" element={<Navigate to="/general/dashboard" replace />} />
               <Route path="venue-bookings" element={<Navigate to="/general/venue-bookings" replace />} />
+              <Route path="venue-booking/:id" element={<VenueBookingDetailPage />} />
+              <Route path="venue-bookings/:id" element={<VenueBookingDetailPage />} />
               <Route path="equipment-borrowing" element={<Navigate to="/general/equipment-borrowing" replace />} />
               <Route path="equipment-borrowings" element={<Navigate to="/general/equipment-borrowing" replace />} />
+              <Route path="equipment-borrowing/:id" element={<EquipmentBorrowDetailPage />} />
+              <Route path="equipment-borrowings/:id" element={<EquipmentBorrowDetailPage />} />
               <Route path="manage-equipments" element={<Navigate to="/general/manage-equipments" replace />} />
               <Route path="manage-venues" element={<Navigate to="/general/manage-venues" replace />} />
               <Route path="reports" element={<Navigate to="/general/reports" replace />} />

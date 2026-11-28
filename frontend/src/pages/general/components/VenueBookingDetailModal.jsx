@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { X, Play, Check, Loader2, ShieldAlert, Edit, Trash2, Plus, AlertTriangle, Pencil } from "lucide-react";
+import { X, Play, Check, Loader2, ShieldAlert, Edit, Trash2, Plus, AlertTriangle, Pencil, ChevronLeft } from "lucide-react";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -25,23 +25,55 @@ export default function VenueBookingDetailModal({
   formatDate,
   formatTimeRange,
   feedbackMessage,
-  showRejectForm,
-  setShowRejectForm,
-  rejectionComments,
-  setRejectionComments,
+  showRejectForm: propShowRejectForm,
+  setShowRejectForm: propSetShowRejectForm,
+  rejectionComments: propRejectionComments,
+  setRejectionComments: propSetRejectionComments,
   handleAction,
   actionLoading,
   setActionLoading,
-  inspectionStatus,
-  setInspectionStatus,
-  violationNotes,
-  setViolationNotes,
-  evidencePhoto,
-  setEvidencePhoto,
+  inspectionStatus: propInspectionStatus,
+  setInspectionStatus: propSetInspectionStatus,
+  violationNotes: propViolationNotes,
+  setViolationNotes: propSetViolationNotes,
+  evidencePhoto: propEvidencePhoto,
+  setEvidencePhoto: propSetEvidencePhoto,
+  isPage = false,
+  onBack = null,
 }) {
   const { isSuperAdmin, isStudentAssistant, hasPermission } = usePermissions();
   const canApprove = isSuperAdmin || hasPermission("venue_bookings.approve");
   const canReject = isSuperAdmin || hasPermission("venue_bookings.reject");
+
+  // Resilient fallback internal states when caller does not supply them
+  const [internalShowRejectForm, setInternalShowRejectForm] = useState(false);
+  const showRejectForm = propShowRejectForm !== undefined ? propShowRejectForm : internalShowRejectForm;
+  const setShowRejectForm = typeof propSetShowRejectForm === "function" ? propSetShowRejectForm : setInternalShowRejectForm;
+
+  const [internalRejectionComments, setInternalRejectionComments] = useState("");
+  const rejectionComments = propRejectionComments !== undefined ? propRejectionComments : internalRejectionComments;
+  const setRejectionComments = typeof propSetRejectionComments === "function" ? propSetRejectionComments : setInternalRejectionComments;
+
+  const [internalInspectionStatus, setInternalInspectionStatus] = useState("clean");
+  const inspectionStatus = propInspectionStatus !== undefined ? propInspectionStatus : internalInspectionStatus;
+  const setInspectionStatus = typeof propSetInspectionStatus === "function" ? propSetInspectionStatus : setInternalInspectionStatus;
+
+  const [internalViolationNotes, setInternalViolationNotes] = useState("");
+  const violationNotes = propViolationNotes !== undefined ? propViolationNotes : internalViolationNotes;
+  const setViolationNotes = typeof propSetViolationNotes === "function" ? propSetViolationNotes : setInternalViolationNotes;
+
+  const [internalEvidencePhoto, setInternalEvidencePhoto] = useState(null);
+  const evidencePhoto = propEvidencePhoto !== undefined ? propEvidencePhoto : internalEvidencePhoto;
+  const setEvidencePhoto = typeof propSetEvidencePhoto === "function" ? propSetEvidencePhoto : setInternalEvidencePhoto;
+
+  const handleCloseOrBack = () => {
+    if (typeof onBack === "function") {
+      onBack();
+    } else if (typeof setSelected === "function") {
+      setSelected(null);
+      if (typeof setShowRejectForm === "function") setShowRejectForm(false);
+    }
+  };
 
   const [savingInspection, setSavingInspection] = useState(false);
   const [inspectionSuccessMsg, setInspectionSuccessMsg] = useState(null);
@@ -1593,20 +1625,25 @@ export default function VenueBookingDetailModal({
   };
 
 
-  return (
-    <div role="dialog" aria-modal="true" className="modal-overlay fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-slate-900/80 rounded-2xl max-w-5xl w-full border border-slate-200 dark:border-blue-900/50 shadow-sm flex flex-col max-h-[92vh] overflow-hidden my-auto animate-in zoom-in-95 duration-150 font-sans">
-        {/* Modal Header */}
-        <VenueModalHeader
-          selected={selected}
-          displayStatus={displayStatus}
-          setSelected={setSelected}
-          setShowRejectForm={setShowRejectForm}
-          formatDateTimeFiled={formatDateTimeFiled}
-        />
+  const contentNode = (
+    <div className={`bg-white dark:bg-slate-900/80 rounded-2xl w-full border border-slate-200 dark:border-blue-900/50 shadow-sm flex flex-col font-sans ${
+      isPage ? "" : "max-w-5xl max-h-[92vh] overflow-hidden my-auto animate-in zoom-in-95 duration-150"
+    }`}>
+      {/* Modal Header */}
+      <VenueModalHeader
+        selected={selected}
+        displayStatus={displayStatus}
+        setSelected={setSelected}
+        setShowRejectForm={setShowRejectForm}
+        formatDateTimeFiled={formatDateTimeFiled}
+        isPage={isPage}
+        onCloseOrBack={handleCloseOrBack}
+      />
 
-        {/* Modal Body Scroll Area */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-slate-50/50 dark:bg-slate-950/70">
+      {/* Modal Body Scroll Area */}
+      <div className={`p-4 sm:p-6 space-y-4 bg-slate-50/50 dark:bg-slate-950/70 ${
+        isPage ? "flex-1" : "flex-1 overflow-y-auto"
+      }`}>
           {/* Conditional Layout Rendering */}
           {isCancelledOrRejected ? (
             /* CANCELLED / REJECTED STATUS: No Inspection Form or Checklist */
@@ -2394,33 +2431,83 @@ export default function VenueBookingDetailModal({
           hasInspectionChanges={hasInspectionChanges}
           onRequestComplete={() => setShowCompleteConfirmModal(true)}
           restrictedCategories={restrictedCategories}
+          isPage={isPage}
+          onCloseOrBack={handleCloseOrBack}
         />
-
-        {/* Lightbox Modal */}
-        <EvidenceLightboxModal
-          fullImageModal={fullImageModal}
-          setFullImageModal={setFullImageModal}
-          resolvePhotoUrl={resolvePhotoUrl}
-          evidencePhoto={evidencePhoto}
-        />
-
-        {/* Confirmation Modal for Completing Venue Booking */}
-        <ConfirmModal
-          open={showCompleteConfirmModal}
-          onClose={() => setShowCompleteConfirmModal(false)}
-          onConfirm={async () => {
-            setShowCompleteConfirmModal(false);
-            await handleDoneComplete();
-          }}
-          variant="confirm"
-          title="Complete Venue Booking"
-          message="Do you want to complete this venue booking? If confirmed, the reservation will be completed and moved to the History Log."
-          confirmLabel="Yes, Complete"
-          cancelLabel="No"
-          loading={actionLoading === `${selected.id}-complete` || actionLoading === "complete"}
-        />
-
       </div>
+  );
+
+  const renderModals = () => (
+    <>
+      {/* Lightbox Modal */}
+      <EvidenceLightboxModal
+        fullImageModal={fullImageModal}
+        setFullImageModal={setFullImageModal}
+        resolvePhotoUrl={resolvePhotoUrl}
+        evidencePhoto={evidencePhoto}
+      />
+
+      {/* Confirmation Modal for Completing Venue Booking */}
+      <ConfirmModal
+        open={showCompleteConfirmModal}
+        onClose={() => setShowCompleteConfirmModal(false)}
+        onConfirm={async () => {
+          setShowCompleteConfirmModal(false);
+          await handleDoneComplete();
+        }}
+        variant="confirm"
+        title="Complete Venue Booking"
+        message="Do you want to complete this venue booking? If confirmed, the reservation will be completed and moved to the History Log."
+        confirmLabel="Yes, Complete"
+        cancelLabel="No"
+        loading={actionLoading === `${selected?.id}-complete` || actionLoading === "complete"}
+      />
+    </>
+  );
+
+  if (isPage) {
+    return (
+      <div className="w-full max-w-7xl mx-auto space-y-4 animate-in fade-in duration-150 pb-12">
+        {/* Top Page Navigation Bar with Back Button and Breadcrumbs */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-5 py-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleCloseOrBack}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors border border-slate-200 dark:border-slate-700 cursor-pointer shadow-2xs"
+            >
+              <ChevronLeft size={16} />
+              Back to Venue Bookings
+            </button>
+            <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">|</span>
+            <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+              <span>Venue Management</span>
+              <span>/</span>
+              <span>Bookings</span>
+              <span>/</span>
+              <span className="font-bold text-slate-800 dark:text-slate-200 font-mono">
+                {selected?.tracking_number?.reference_code || selected?.reference_code || `TRK-AVR-${selected?.id}`}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/80 dark:border-blue-900/60">
+              {selected?.venue?.name || selected?.venue_name || "AVR Venue Operations"}
+            </span>
+          </div>
+        </div>
+
+        {contentNode}
+        {renderModals()}
+      </div>
+    );
+  }
+
+  return (
+    <div role="dialog" aria-modal="true" className="modal-overlay fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-0 sm:p-6 overflow-hidden animate-in fade-in duration-200">
+      {contentNode}
+      {renderModals()}
     </div>
   );
 }

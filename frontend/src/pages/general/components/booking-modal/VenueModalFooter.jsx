@@ -34,6 +34,8 @@ export default function VenueModalFooter({
   onRequestComplete,
   hasInspectionChanges = false,
   restrictedCategories = [],
+  isPage = false,
+  onCloseOrBack = null,
 }) {
   const [notifyingUrgent, setNotifyingUrgent] = useState(false);
   const [currentTick, setCurrentTick] = useState(() => Date.now());
@@ -43,6 +45,15 @@ export default function VenueModalFooter({
   const [returnLoading, setReturnLoading] = useState(false);
   const [showCancelApprovedModal, setShowCancelApprovedModal] = useState(false);
   const [cancelRemarks, setCancelRemarks] = useState("");
+
+  const handleClose = () => {
+    if (typeof onCloseOrBack === "function") {
+      onCloseOrBack();
+    } else if (typeof setSelected === "function") {
+      setSelected(null);
+      if (typeof setShowRejectForm === "function") setShowRejectForm(false);
+    }
+  };
 
   const isReturning = returnLoading || actionLoading === `${selected?.id}-post-inspection` || actionLoading === "post-inspection";
 
@@ -98,7 +109,9 @@ export default function VenueModalFooter({
 
   return (
     <>
-      <div className="px-6 py-3.5 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-blue-900/50 flex items-center justify-end gap-3 shrink-0">
+      <div className={`px-6 py-4 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-blue-900/50 flex items-center justify-end gap-3 shrink-0 ${
+        isPage ? "rounded-b-2xl" : ""
+      }`}>
       {isPending ? (
         <div className="flex items-center gap-2.5 flex-wrap justify-between w-full">
           {/* Informational banner acknowledging when approval is restricted for current role */}
@@ -224,13 +237,15 @@ export default function VenueModalFooter({
               </>
             );
           })()}
-          <button
-            type="button"
-            onClick={() => { setSelected(null); setShowRejectForm(false); }}
-            className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer"
-          >
-            Close
-          </button>
+          {!isPage && (
+            <button
+              type="button"
+              onClick={handleClose}
+              className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer"
+            >
+              Close
+            </button>
+          )}
         </div>
       ) : isOngoing ? (
         <div className="flex items-center gap-2.5 flex-wrap justify-end">
@@ -278,13 +293,15 @@ export default function VenueModalFooter({
               </>
             )}
           </button>
-          <button
-            type="button"
-            onClick={() => { setSelected(null); setShowRejectForm(false); }}
-            className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer"
-          >
-            Close
-          </button>
+          {!isPage && (
+            <button
+              type="button"
+              onClick={handleClose}
+              className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer"
+            >
+              Close
+            </button>
+          )}
         </div>
       ) : isPostInspection ? (
         <div className="flex items-center gap-2.5">
@@ -307,21 +324,23 @@ export default function VenueModalFooter({
               </>
             )}
           </button>
-          <button
-            type="button"
-            onClick={() => { setSelected(null); setShowRejectForm(false); }}
-            className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer"
-          >
-            Close
-          </button>
+          {!isPage && (
+            <button
+              type="button"
+              onClick={handleClose}
+              className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer"
+            >
+              Close
+            </button>
+          )}
         </div>
       ) : (
         <button
           type="button"
-          onClick={() => { setSelected(null); setShowRejectForm(false); }}
+          onClick={handleClose}
           className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer"
         >
-          Close
+          {isPage ? "Back to Venue Bookings" : "Close"}
         </button>
       )}
     </div>

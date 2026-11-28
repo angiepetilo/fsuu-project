@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import {
   X, CheckCircle, CheckCircle2, Clock, Play, Check, Loader2,
-  FileText, Mail, FileCheck, BellRing, ShieldAlert, ShieldCheck, Ban, PackageCheck, AlertCircle
+  FileText, Mail, FileCheck, BellRing, ShieldAlert, ShieldCheck, Ban, PackageCheck, AlertCircle, ChevronLeft
 } from "lucide-react";
 import api from "@/lib/axios";
 import notify from "@/lib/notify";
@@ -28,6 +28,8 @@ export default function EquipmentBorrowDetailModal({
   handleAction,
   actionLoading,
   setActionLoading,
+  isPage = false,
+  onBack = null,
 }) {
   const { isSuperAdmin, isStudentAssistant, hasPermission } = usePermissions();
   const canApprove = isSuperAdmin || hasPermission("equipment_borrowing.approve");
@@ -39,6 +41,15 @@ export default function EquipmentBorrowDetailModal({
   const [eqLoading, setEqLoading] = useState(false);
   const [fullImageModal, setFullImageModal] = useState(null);
   const [showCompleteConfirmModal, setShowCompleteConfirmModal] = useState(false);
+
+  const handleCloseOrBack = () => {
+    if (typeof onBack === "function") {
+      onBack();
+    } else if (typeof setSelected === "function") {
+      setSelected(null);
+      if (typeof setShowNotifyModal === "function") setShowNotifyModal(false);
+    }
+  };
 
   const handleNotifyUrgent = async () => {
     if (!selected?.id) return;
@@ -111,10 +122,13 @@ export default function EquipmentBorrowDetailModal({
   const [rejectionRemarks, setRejectionRemarks] = useState("");
 
   const handleStartInspection = async (forceOptions = {}) => {
+    const safeOptions = (forceOptions && typeof forceOptions === "object" && !forceOptions.nativeEvent && !forceOptions._reactName)
+      ? forceOptions
+      : {};
     setIsReadyForPostInspection(true);
     setStartingInspection(true);
     try {
-      const payload = adminEarlyOverride ? { force: true } : (forceOptions || {});
+      const payload = adminEarlyOverride ? { force: true } : safeOptions;
       await api.post(`/avr-equipment-borrowings/${selected.id}/inspection`, payload);
       if (selected) {
         const ut = selected.tracking_number ? { ...selected.tracking_number, status: "inspection" } : { status: "inspection" };
@@ -1272,30 +1286,31 @@ export default function EquipmentBorrowDetailModal({
 
   if (!selected) return null;
 
-  return (
-    <div role="dialog" aria-modal="true" className="modal-overlay fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-0 sm:p-6 overflow-hidden animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-slate-900/80 rounded-none sm:rounded-2xl border-0 sm:border border-slate-200 dark:border-blue-900/50 shadow-sm w-full max-w-5xl h-full sm:h-auto sm:max-h-[90vh] flex flex-col overflow-hidden text-slate-800 dark:text-slate-200">
+  const contentNode = (
+    <div className={isPage ? "bg-white dark:bg-slate-900/80 rounded-2xl border border-slate-200 dark:border-blue-900/50 shadow-sm w-full flex flex-col text-slate-800 dark:text-slate-200 overflow-hidden" : "bg-white dark:bg-slate-900/80 rounded-none sm:rounded-2xl border-0 sm:border border-slate-200 dark:border-blue-900/50 shadow-sm w-full max-w-5xl h-full sm:h-auto sm:max-h-[90vh] flex flex-col overflow-hidden text-slate-800 dark:text-slate-200"}>
 
-        <EquipBorrowHeader
-          selected={selected}
-          currentStatus={headerStatus}
-          setSelected={setSelected}
-          setShowNotifyModal={setShowNotifyModal}
-          formatDateTimeFiled={formatDateTimeFiled}
-          resendLoading={resendLoading}
-          resendMsg={resendMsg}
-          handleResendEmail={handleResendEmail}
-          smsLoading={smsLoading}
-          smsMsg={smsMsg}
-          handleSendOverdueSms={handleSendOverdueSms}
-          handleSendReturnReminder={handleSendReturnReminder}
-          isOngoing={isOngoing}
-          isApproved={isApproved}
-          timeliness={timeliness}
-        />
+      <EquipBorrowHeader
+        selected={selected}
+        currentStatus={headerStatus}
+        setSelected={setSelected}
+        setShowNotifyModal={setShowNotifyModal}
+        formatDateTimeFiled={formatDateTimeFiled}
+        resendLoading={resendLoading}
+        resendMsg={resendMsg}
+        handleResendEmail={handleResendEmail}
+        smsLoading={smsLoading}
+        smsMsg={smsMsg}
+        handleSendOverdueSms={handleSendOverdueSms}
+        handleSendReturnReminder={handleSendReturnReminder}
+        isOngoing={isOngoing}
+        isApproved={isApproved}
+        timeliness={timeliness}
+        onCloseOrBack={handleCloseOrBack}
+        isPage={isPage}
+      />
 
-        {/* Modal Body: Organized in Top Details & Side Assignment, Bottom Side-by-Side Inspection */}
-        <div className="overflow-y-auto flex-1 p-6 text-xs space-y-6">
+      {/* Modal/Page Body: Organized in Top Details & Side Assignment, Bottom Side-by-Side Inspection */}
+      <div className={isPage ? "p-6 text-xs space-y-6 flex-1" : "overflow-y-auto flex-1 p-6 text-xs space-y-6"}>
 
           {/* TOP ROW (Side-by-Side): Left = Borrowing Details & Equipment Items | Right = Equipment Unit Assignment */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -1537,6 +1552,7 @@ export default function EquipmentBorrowDetailModal({
                     categoriesToRender={categoriesToRender}
                     assignedUnitSelections={assignedUnitSelections}
                     physicalUnits={physicalUnits}
+                    dbEquipmentTypes={dbEquipmentTypes}
                     unitReturnedConditions={unitReturnedConditions}
                     setUnitReturnedConditions={setUnitReturnedConditions}
                     violationNotes={violationNotes}
@@ -1602,8 +1618,8 @@ export default function EquipmentBorrowDetailModal({
 
         </div>
 
-        {/* Modal Footer: Action Buttons with Vivid Hover Colors */}
-        <div className="px-6 py-3.5 bg-white dark:bg-slate-900/80 border-t border-slate-200 dark:border-blue-900/50 flex items-center justify-end gap-3 shrink-0">
+        {/* Modal/Page Footer: Action Buttons with Vivid Hover Colors */}
+        <div className={`px-6 py-4 bg-white dark:bg-slate-900/80 border-t border-slate-200 dark:border-blue-900/50 flex items-center justify-end gap-3 shrink-0 ${isPage ? 'rounded-b-2xl' : ''}`}>
           {isPending ? (
             <div className="flex items-center gap-2.5 flex-wrap justify-between w-full">
               {!canApprove ? (
@@ -1701,7 +1717,7 @@ export default function EquipmentBorrowDetailModal({
 
                   <button
                     type="button"
-                    onClick={handleStartInspection}
+                    onClick={() => handleStartInspection()}
                     disabled={!isInspectionReady || startingInspection}
                     title={!isInspectionReady ? inspectionEligibility.reason : "Return Equipment"}
                     className="px-5 py-2.5 bg-amber-700 hover:bg-amber-800 active:bg-amber-900 dark:bg-amber-600 dark:hover:bg-amber-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition-all duration-150 cursor-pointer"
@@ -1741,19 +1757,24 @@ export default function EquipmentBorrowDetailModal({
                   )}
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => { setSelected(null); setShowNotifyModal(false); }}
-                className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer"
-              >
-                Close
-              </button>
+              {(!isPage || (!isApproved && !isOngoing && !isInspection && !isReadyForPostInspection)) && (
+                <button
+                  type="button"
+                  onClick={handleCloseOrBack}
+                  className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer"
+                >
+                  {isPage ? "Back to Equipment Borrowings" : "Close"}
+                </button>
+              )}
             </div>
           )}
         </div>
 
       </div>
+  );
 
+  const renderModals = () => (
+    <>
       {/* Lightbox Modal for Inspection Photos & Attachments */}
       {fullImageModal && (
         <EvidenceLightboxModal
@@ -1898,6 +1919,52 @@ export default function EquipmentBorrowDetailModal({
           </div>
         </div>
       </ConfirmModal>
+    </>
+  );
+
+  if (isPage) {
+    return (
+      <div className="w-full max-w-7xl mx-auto space-y-4 animate-in fade-in duration-150 pb-12">
+        {/* Top Page Navigation Bar with Back Button and Breadcrumbs */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-5 py-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleCloseOrBack}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors border border-slate-200 dark:border-slate-700 cursor-pointer shadow-2xs"
+            >
+              <ChevronLeft size={16} />
+              Back to Equipment Borrowings
+            </button>
+            <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">|</span>
+            <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+              <span>Equipment Management</span>
+              <span>/</span>
+              <span>Borrowings</span>
+              <span>/</span>
+              <span className="font-bold text-slate-800 dark:text-slate-200 font-mono">
+                {selected?.tracking_number?.reference_code || selected?.reference_code || `EQ-${selected?.id}`}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/80 dark:border-blue-900/60">
+              CITEC Equipment Operations
+            </span>
+          </div>
+        </div>
+
+        {contentNode}
+        {renderModals()}
+      </div>
+    );
+  }
+
+  return (
+    <div role="dialog" aria-modal="true" className="modal-overlay fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-0 sm:p-6 overflow-hidden animate-in fade-in duration-200">
+      {contentNode}
+      {renderModals()}
     </div>
   );
 }

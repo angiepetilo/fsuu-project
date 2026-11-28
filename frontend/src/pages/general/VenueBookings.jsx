@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from "react";
-import { useOutletContext, useLocation } from "react-router-dom";
+import { useOutletContext, useLocation, useNavigate } from "react-router-dom";
 import api from "@/lib/axios";
 import notify from "@/lib/notify";
 import AlertModal from "@/components/ui/AlertModal";
@@ -130,14 +130,16 @@ export default function VenueBookings() {
   const [actionLoading, setActionLoading] = useState(null);
   const [error, setError] = useState(null);
 
-  // Filters & Search
-  const initialStatus = new URLSearchParams(location.search).get("status") || "all";
+  // Filters & Search (with state restoration from location.state when returning from detail page)
+  const navigate = useNavigate();
+  const restoredState = location.state || {};
+  const initialStatus = new URLSearchParams(location.search).get("status") || restoredState.statusFilter || "all";
   const [statusFilter, setStatusFilter] = useState(initialStatus);
-  const [dateFilter, setDateFilter] = useState("all"); // "all" | "today" | "tomorrow" | "this_week" | "custom"
-  const [customDateFrom, setCustomDateFrom] = useState("");
-  const [customDateTo, setCustomDateTo] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [sortBy, setSortBy] = useState("event_asc"); // "event_asc" | "created_desc"
+  const [dateFilter, setDateFilter] = useState(restoredState.dateFilter || "all"); // "all" | "today" | "tomorrow" | "this_week" | "custom"
+  const [customDateFrom, setCustomDateFrom] = useState(restoredState.customDateFrom || "");
+  const [customDateTo, setCustomDateTo] = useState(restoredState.customDateTo || "");
+  const [searchQuery, setSearchQuery] = useState(restoredState.searchQuery || "");
+  const [sortBy, setSortBy] = useState(restoredState.sortBy || "event_asc"); // "event_asc" | "created_desc"
 
 
   // Detail Modal & Notification Modal State (Decoupled from list array reference)
@@ -192,8 +194,26 @@ export default function VenueBookings() {
   const [notifyReason, setNotifyReason] = useState("");
   const [isSyncing, setIsSyncing] = useState(false);
 
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useState(restoredState.page || 1);
   const ITEMS_PER_PAGE = 10;
+
+  const handleViewBooking = useCallback((b) => {
+    const isSysad = location.pathname.startsWith("/sysad");
+    const basePath = isSysad ? "/sysad/venue-booking" : "/general/venue-booking";
+    navigate(`${basePath}/${b.id}`, {
+      state: {
+        from: location.pathname + location.search,
+        page: currentPage,
+        statusFilter,
+        dateFilter,
+        customDateFrom,
+        customDateTo,
+        searchQuery,
+        sortBy,
+        booking: b,
+      }
+    });
+  }, [location.pathname, location.search, currentPage, statusFilter, dateFilter, customDateFrom, customDateTo, searchQuery, sortBy, navigate]);
 
   const fetchBookings = useCallback(async (opts = false) => {
     if (!hasPermission("venue_bookings")) {
@@ -662,7 +682,7 @@ export default function VenueBookings() {
                       </td>
                       <td className="px-4 py-3.5">
                         <button
-                          onClick={() => setSelectedId(b.id)}
+                          onClick={() => handleViewBooking(b)}
                           title="View Details"
                           className="p-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl font-extrabold text-xs transition-all cursor-pointer shadow-2xs"
                         >
@@ -736,7 +756,7 @@ export default function VenueBookings() {
                     </div>
                   </div>
                   <button
-                    onClick={() => setSelectedId(b.id)}
+                    onClick={() => handleViewBooking(b)}
                     className="w-full py-2.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl font-extrabold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs"
                   >
                     <Eye size={15} />

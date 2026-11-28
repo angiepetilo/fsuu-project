@@ -319,7 +319,12 @@ export default function GeneralLayout() {
     }
   }, [logout, navigate]);
 
-  const isActive = (path) => location.pathname === path || location.pathname.startsWith(path + "/");
+  const isActive = (path) => {
+    if (location.pathname === path || location.pathname.startsWith(path + "/")) return true;
+    if (path.includes("venue-bookings") && location.pathname.includes("venue-booking")) return true;
+    if (path.includes("equipment-borrowing") && location.pathname.includes("equipment-borrowing")) return true;
+    return false;
+  };
 
   if (!user) return <Navigate to="/login" replace />;
 

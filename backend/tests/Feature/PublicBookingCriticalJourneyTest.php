@@ -93,7 +93,7 @@ class PublicBookingCriticalJourneyTest extends TestCase
             'purpose'                  => 'Tech Innovation Seminar',
             'number_of_persons'        => 50,
             'no_of_person'             => 50,
-            'date_of_usage'            => '2026-11-20',
+            'date_of_usage'            => now()->addDays(5)->toDateString(),
             'time_start'               => '09:00:00',
             'time_end'                 => '12:00:00',
             'equipment_notes'          => 'Wireless Mic System (Qty: 1)',
