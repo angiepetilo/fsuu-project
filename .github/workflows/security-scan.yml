@@ -16,7 +16,7 @@ jobs:
     
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v6
 
     - name: Set up PHP 8.3
       uses: shivammathur/setup-php@v2
@@ -34,9 +34,11 @@ jobs:
       run: composer audit --locked
 
     - name: Set up Node.js
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v6
       with:
-        node-version: '20'
+        node-version: '24'
+        cache: 'npm'
+        cache-dependency-path: frontend/package-lock.json
 
     - name: Install npm dependencies
       working-directory: ./frontend
@@ -90,7 +92,7 @@ jobs:
 
     - name: Upload security reports
       if: failure()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v6
       with:
         name: security-reports
         path: |
